@@ -1,0 +1,543 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MeetLect - Consultation System</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#26364b}
+header{background:#243b60;color:white;padding:18px 7%;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:25px;font-weight:bold}
+.logo span{color:#a9c9ff}
+button{border:0;padding:11px 16px;border-radius:7px;background:#426da7;color:white;cursor:pointer;font-weight:bold}
+button:hover{opacity:.85}
+.secondary{background:#e5edf8;color:#243b60}
+.danger{background:#fce7e7;color:#a52d38}
+.success{background:#dff4e8;color:#21734b}
+.container{max-width:1100px;margin:30px auto;padding:0 18px}
+.card{background:white;padding:22px;border-radius:12px;margin-bottom:18px;box-shadow:0 3px 14px #243b6010}
+.login{max-width:440px;margin:65px auto}
+h1,h2,h3{color:#243b60}
+label{display:block;margin:13px 0 6px;font-weight:bold;font-size:14px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #d4dce8;border-radius:7px;background:white}
+textarea{min-height:80px}
+.full{width:100%;margin-top:18px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+nav button{background:#e5edf8;color:#243b60}
+nav button.active{background:#243b60;color:white}
+.hidden{display:none!important}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:12px 9px;border-bottom:1px solid #e4e9f1;font-size:14px}
+th{color:#526681}
+.tablewrap{overflow-x:auto}
+.status{padding:5px 9px;border-radius:20px;background:#edf1f7;font-size:12px;font-weight:bold}
+.Pending{background:#fff1cf;color:#91620a}
+.Approved{background:#dff4e8;color:#21734b}
+.Rejected{background:#fce7e7;color:#a52d38}
+.Rescheduled{background:#e8eaff;color:#4a56a1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.slot{border:1px solid #e0e7f0;border-radius:10px;padding:16px;margin-bottom:12px}
+.slot p{color:#687991;font-size:14px}
+.muted{color:#718096;font-size:14px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}header{padding:15px}.container{margin:20px auto}nav button{font-size:12px}}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">Meet<span>Lect</span></div>
+ <div id="headerUser"></div>
+</header>
+
+<section id="loginPage" class="container">
+ <div class="card login">
+  <h1>Welcome to MeetLect</h1>
+  <p class="muted">Lecturer Consultation Appointment System</p>
+
+  <label>Login Role</label>
+  <select id="loginRole" onchange="changeLoginLabel()">
+   <option>Student</option>
+   <option>Lecturer</option>
+  </select>
+
+  <label id="loginIdLabel">Matric Number</label>
+  <input id="loginId" placeholder="Enter Matric Number">
+
+  <label>Password</label>
+  <input id="loginPassword" type="password" placeholder="Enter password">
+
+  <button class="full" onclick="login()">Login</button>
+  <p class="muted">Don't have an account? <a href="#" onclick="showRegister()">Register here</a></p>
+
+  <div class="card" style="background:#f3f6fb;box-shadow:none;font-size:13px">
+   <b>Demo Student:</b> SAMPLE001 / student123<br><br>
+   <b>Demo Lecturer:</b> STAFF001 / lecturer123
+  </div>
+ </div>
+</section>
+
+<section id="registerPage" class="container hidden">
+ <div class="card login">
+  <h2>Create Account</h2>
+  <label>Register As</label>
+  <select id="regRole" onchange="changeRegisterLabel()">
+   <option>Student</option>
+   <option>Lecturer</option>
+  </select>
+  <label>Full Name</label>
+  <input id="regName" placeholder="Enter full name">
+  <label id="regIdLabel">Matric Number</label>
+  <input id="regId" placeholder="Enter ID">
+  <label>Email</label>
+  <input id="regEmail" type="email" placeholder="Enter email">
+  <label>Password</label>
+  <input id="regPassword" type="password" placeholder="Create password">
+  <button class="full" onclick="register()">Register</button>
+  <p><a href="#" onclick="showLogin()">Back to Login</a></p>
+ </div>
+</section>
+
+<section id="dashboard" class="container hidden">
+ <h1 id="welcome"></h1>
+ <p class="muted" id="roleDescription"></p>
+ <nav id="menu"></nav>
+ <main id="pageContent"></main>
+</section>
+
+<script>
+const KEY="meetlect_data";
+
+let data=JSON.parse(localStorage.getItem(KEY)) || {
+ users:[
+  {id:"SAMPLE001",name:"Sample Student",email:"student@upsi.edu.my",password:"student123",role:"Student"},
+  {id:"STAFF001",name:"Sample Lecturer",email:"lecturer@upsi.edu.my",password:"lecturer123",role:"Lecturer"}
+ ],
+ slots:[],
+ appointments:[],
+ feedback:[]
+};
+
+let currentUser=null;
+let activePage="";
+
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(data));
+}
+
+function changeLoginLabel(){
+ let role=document.getElementById("loginRole").value;
+ document.getElementById("loginIdLabel").textContent=
+ role==="Student"?"Matric Number":"Staff ID";
+}
+
+function changeRegisterLabel(){
+ let role=document.getElementById("regRole").value;
+ document.getElementById("regIdLabel").textContent=
+ role==="Student"?"Matric Number":"Staff ID";
+}
+
+function showRegister(){
+ loginPage.classList.add("hidden");
+ registerPage.classList.remove("hidden");
+}
+
+function showLogin(){
+ registerPage.classList.add("hidden");
+ loginPage.classList.remove("hidden");
+}
+
+function login(){
+ let id=loginId.value.trim();
+ let password=loginPassword.value;
+ let role=loginRole.value;
+
+ let user=data.users.find(u=>
+  u.id.toLowerCase()===id.toLowerCase() &&
+  u.password===password &&
+  u.role===role
+ );
+
+ if(!user){
+  alert("Invalid ID or password.");
+  return;
+ }
+
+ currentUser=user;
+ openDashboard();
+}
+
+function register(){
+ let role=regRole.value;
+ let name=regName.value.trim();
+ let id=regId.value.trim();
+ let email=regEmail.value.trim();
+ let password=regPassword.value;
+
+ if(!name||!id||!email||!password){
+  alert("Please complete all fields.");
+  return;
+ }
+
+ if(data.users.some(u=>u.id.toLowerCase()===id.toLowerCase())){
+  alert("ID already registered.");
+  return;
+ }
+
+ data.users.push({id,name,email,password,role});
+ save();
+ alert("Registration successful. Please login.");
+ showLogin();
+}
+
+function openDashboard(){
+ loginPage.classList.add("hidden");
+ registerPage.classList.add("hidden");
+ dashboard.classList.remove("hidden");
+
+ headerUser.innerHTML=
+ `<span>${currentUser.name} </span>
+ <button class="secondary" onclick="logout()">Logout</button>`;
+
+ welcome.textContent="Welcome, "+currentUser.name;
+ roleDescription.textContent=currentUser.role+
+ " Dashboard - Manage your consultation activities.";
+
+ createMenu("Dashboard");
+}
+
+function logout(){
+ currentUser=null;
+ dashboard.classList.add("hidden");
+ headerUser.innerHTML="";
+ loginPassword.value="";
+ loginPage.classList.remove("hidden");
+}
+
+function createMenu(page){
+ activePage=page;
+
+ let pages=currentUser.role==="Student"
+ ?["Dashboard","Available Slots","My Appointments","Consultation Feedback"]
+ :["Dashboard","Manage Slots","Appointment Requests","Appointment Records","View Feedback"];
+
+ menu.innerHTML=pages.map(p=>
+ `<button class="${p===page?"active":""}" onclick="createMenu('${p}')">${p}</button>`
+ ).join("");
+
+ showPage();
+}
+
+function showPage(){
+ if(activePage==="Dashboard")showHome();
+ if(activePage==="Available Slots")showAvailableSlots();
+ if(activePage==="Manage Slots")showManageSlots();
+ if(activePage==="My Appointments"||activePage==="Appointment Records")showRecords();
+ if(activePage==="Appointment Requests")showRequests();
+ if(activePage==="Consultation Feedback")showFeedbackForm();
+ if(activePage==="View Feedback")showLecturerFeedback();
+}
+
+function showHome(){
+ let mine=currentUser.role==="Student"
+ ?data.appointments.filter(a=>a.studentId===currentUser.id)
+ :data.appointments.filter(a=>a.lecturerId===currentUser.id);
+
+ pageContent.innerHTML=`
+ <div class="card">
+  <h2>MeetLect Dashboard</h2>
+  <p>Welcome to the Lecturer Consultation Appointment System.</p>
+  <p class="muted">Total Appointments: <b>${mine.length}</b></p>
+  <p class="muted">Pending Requests: <b>${mine.filter(a=>a.status==="Pending").length}</b></p>
+  <p class="muted">Approved Appointments: <b>${mine.filter(a=>a.status==="Approved").length}</b></p>
+ </div>
+ <div class="card">
+  <h3>System Information</h3>
+  <p class="muted">MeetLect helps students book lecturer consultation sessions online and allows lecturers to manage consultation slots and appointment requests.</p>
+ </div>`;
+}
+
+function showManageSlots(){
+ let mine=data.slots.filter(s=>s.lecturerId===currentUser.id);
+
+ pageContent.innerHTML=`
+ <div class="grid">
+ <div class="card">
+  <h2>Create Consultation Slot</h2>
+  <label>Appointment Date</label>
+  <input type="date" id="slotDate">
+  <label>Appointment Time</label>
+  <input type="time" id="slotTime">
+  <label>Session Category</label>
+  <select id="slotCategory">
+   <option>Individual Consultation</option>
+   <option>Group Consultation</option>
+  </select>
+  <label>Service Type</label>
+  <select id="slotService">
+   <option>Face-to-Face</option>
+   <option>Online</option>
+  </select>
+  <label>Location / Meeting Link</label>
+  <input id="slotLocation" placeholder="Enter room or meeting link">
+  <label>Description</label>
+  <textarea id="slotDescription" placeholder="Enter consultation details"></textarea>
+  <button class="full" onclick="addSlot()">Add Slot</button>
+ </div>
+ <div class="card">
+  <h2>My Consultation Slots</h2>
+  ${mine.length?mine.map(s=>`
+   <div class="slot">
+    <b>${s.date} - ${s.time}</b>
+    <p>${s.category} | ${s.service}</p>
+    <p>${s.location||"No location provided"}</p>
+    <p>${s.active?"Available":"Inactive"}</p>
+    <button class="secondary" onclick="editSlot('${s.id}')">Edit</button>
+    <button class="danger" onclick="deleteSlot('${s.id}')">Delete</button>
+   </div>`).join(""):"<p class='muted'>No slots created yet.</p>"}
+ </div>
+ </div>`;
+}
+
+function addSlot(){
+ let date=slotDate.value;
+ let time=slotTime.value;
+
+ if(!date||!time){
+  alert("Please enter appointment date and time.");
+  return;
+ }
+
+ if(data.slots.some(s=>s.lecturerId===currentUser.id&&s.date===date&&s.time===time&&s.active)){
+  alert("You already have an active slot at this time.");
+  return;
+ }
+
+ data.slots.push({
+  id:"S"+Date.now(),
+  lecturerId:currentUser.id,
+  lecturerName:currentUser.name,
+  date,time,
+  category:slotCategory.value,
+  service:slotService.value,
+  location:slotLocation.value,
+  description:slotDescription.value,
+  active:true
+ });
+
+ save();
+ showManageSlots();
+}
+
+function editSlot(id){
+ let s=data.slots.find(x=>x.id===id);
+ let date=prompt("Enter new date (YYYY-MM-DD):",s.date);
+ if(date===null)return;
+ let time=prompt("Enter new time (HH:MM):",s.time);
+ if(time===null)return;
+ if(!date||!time){alert("Date and time are required.");return}
+ s.date=date;
+ s.time=time;
+ save();
+ showManageSlots();
+}
+
+function deleteSlot(id){
+ if(!confirm("Delete this consultation slot?"))return;
+ data.slots=data.slots.filter(s=>s.id!==id);
+ save();
+ showManageSlots();
+}
+
+function showAvailableSlots(){
+ let slots=data.slots.filter(s=>s.active);
+
+ pageContent.innerHTML=`
+ <div class="card">
+  <h2>Available Consultation Slots</h2>
+  ${slots.length?slots.map(s=>`
+   <div class="slot">
+    <h3>${s.lecturerName}</h3>
+    <p>Date: ${s.date}</p>
+    <p>Time: ${s.time}</p>
+    <p>${s.category} | ${s.service}</p>
+    <p>${s.location||""}</p>
+    <button onclick="bookSlot('${s.id}')">Book Appointment</button>
+   </div>`).join(""):"<p class='muted'>No available slots at the moment.</p>"}
+ </div>`;
+}
+
+function bookSlot(id){
+ let slot=data.slots.find(s=>s.id===id);
+ if(!slot||!slot.active){alert("This slot is no longer available.");return}
+
+ if(data.appointments.some(a=>a.slotId===id&&
+ ["Pending","Approved","Rescheduled"].includes(a.status))){
+  alert("This slot has already been requested.");
+  return;
+ }
+
+ let topic=prompt("Enter consultation topic or purpose:");
+ if(!topic||!topic.trim())return;
+
+ data.appointments.push({
+  id:"A"+Date.now(),
+  slotId:id,
+  studentId:currentUser.id,
+  studentName:currentUser.name,
+  lecturerId:slot.lecturerId,
+  lecturerName:slot.lecturerName,
+  date:slot.date,
+  time:slot.time,
+  category:slot.category,
+  service:slot.service,
+  topic:topic.trim(),
+  status:"Pending",
+  alternative:""
+ });
+
+ save();
+ alert("Appointment request submitted successfully.");
+ createMenu("My Appointments");
+}
+
+function showRecords(){
+ let rows=currentUser.role==="Student"
+ ?data.appointments.filter(a=>a.studentId===currentUser.id)
+ :data.appointments.filter(a=>a.lecturerId===currentUser.id);
+
+ pageContent.innerHTML=`
+ <div class="card">
+  <h2>Appointment Records</h2>
+  ${rows.length?`
+  <div class="tablewrap"><table>
+  <tr>
+   <th>Date</th>
+   <th>Time</th>
+   <th>${currentUser.role==="Student"?"Lecturer":"Student"}</th>
+   <th>Topic</th>
+   <th>Status</th>
+  </tr>
+  ${rows.map(a=>`
+   <tr>
+    <td>${a.date}</td>
+    <td>${a.time}</td>
+    <td>${currentUser.role==="Student"?a.lecturerName:a.studentName}</td>
+    <td>${a.topic}</td>
+    <td><span class="status ${a.status}">${a.status}</span>
+    ${a.alternative?"<br>Suggested: "+a.alternative:""}</td>
+   </tr>`).join("")}
+  </table></div>`:"<p class='muted'>No appointment records found.</p>"}
+ </div>`;
+}
+
+function showRequests(){
+ let rows=data.appointments.filter(a=>a.lecturerId===currentUser.id);
+
+ pageContent.innerHTML=`
+ <div class="card">
+  <h2>Appointment Requests</h2>
+  ${rows.length?rows.map(a=>`
+   <div class="slot">
+    <h3>${a.studentName}</h3>
+    <p>Date: ${a.date} | Time: ${a.time}</p>
+    <p>Topic: ${a.topic}</p>
+    <p>Status: <span class="status ${a.status}">${a.status}</span></p>
+    ${a.alternative?"<p>Suggested time: "+a.alternative+"</p>":""}
+    ${a.status==="Pending"?`
+     <button class="success" onclick="decide('${a.id}','Approved')">Approve</button>
+     <button class="danger" onclick="decide('${a.id}','Rejected')">Reject</button>
+     <button class="secondary" onclick="suggestTime('${a.id}')">Suggest New Time</button>`:""}
+   </div>`).join(""):"<p class='muted'>No appointment requests.</p>"}
+ </div>`;
+}
+
+function decide(id,status){
+ let a=data.appointments.find(x=>x.id===id);
+ a.status=status;
+
+ if(status==="Approved"){
+  let slot=data.slots.find(s=>s.id===a.slotId);
+  if(slot)slot.active=false;
+ }
+
+ save();
+ showRequests();
+}
+
+function suggestTime(id){
+ let a=data.appointments.find(x=>x.id===id);
+ let time=prompt("Enter suggested date and time:");
+ if(!time||!time.trim())return;
+ a.status="Rescheduled";
+ a.alternative=time.trim();
+ save();
+ showRequests();
+}
+
+function showFeedbackForm(){
+ let eligible=data.appointments.filter(a=>
+ a.studentId===currentUser.id &&
+ a.status==="Approved" &&
+ !data.feedback.some(f=>f.appointmentId===a.id)
+ );
+
+ pageContent.innerHTML=`
+ <div class="card">
+  <h2>Consultation Feedback</h2>
+  ${eligible.length?eligible.map(a=>`
+   <div class="slot">
+    <h3>${a.lecturerName}</h3>
+    <p>${a.date} | ${a.topic}</p>
+    <label>Rating</label>
+    <select id="rating${a.id}">
+     <option value="5">5 - Excellent</option>
+     <option value="4">4 - Very Good</option>
+     <option value="3">3 - Good</option>
+     <option value="2">2 - Fair</option>
+     <option value="1">1 - Poor</option>
+    </select>
+    <label>Comments</label>
+    <textarea id="comment${a.id}" placeholder="Write your feedback"></textarea>
+    <button onclick="submitFeedback('${a.id}')">Submit Feedback</button>
+   </div>`).join(""):"<p class='muted'>No eligible appointments for feedback.</p>"}
+ </div>`;
+}
+
+function submitFeedback(id){
+ let a=data.appointments.find(x=>x.id===id);
+ data.feedback.push({
+  id:"F"+Date.now(),
+  appointmentId:id,
+  studentId:currentUser.id,
+  studentName:currentUser.name,
+  lecturerId:a.lecturerId,
+  lecturerName:a.lecturerName,
+  rating:document.getElementById("rating"+id).value,
+  comment:document.getElementById("comment"+id).value
+ });
+ save();
+ alert("Feedback submitted successfully.");
+ showFeedbackForm();
+}
+
+function showLecturerFeedback(){
+ let rows=data.feedback.filter(f=>f.lecturerId===currentUser.id);
+
+ pageContent.innerHTML=`
+ <div class="card">
+  <h2>Student Feedback</h2>
+  ${rows.length?rows.map(f=>`
+   <div class="slot">
+    <b>${f.studentName}</b>
+    <p>Rating: ${f.rating}/5</p>
+    <p>${f.comment||"No comment"}</p>
+   </div>`).join(""):"<p class='muted'>No feedback received yet.</p>"}
+ </div>`;
+}
+
+save();
+</script>
+</body>
+</html>
