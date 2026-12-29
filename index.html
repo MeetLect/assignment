@@ -522,19 +522,64 @@ function submitFeedback(id){
  showFeedbackForm();
 }
 
-function showLecturerFeedback(){
- let rows=data.feedback.filter(f=>f.lecturerId===currentUser.id);
+ 
+function showLecturerFeedback() {
 
- pageContent.innerHTML=`
+ let rows = data.feedback.filter(f =>
+    f.lecturerId === currentUser.id
+ );
+
+ let average = rows.length
+    ? rows.reduce((sum, f) => sum + Number(f.rating), 0)
+      / rows.length
+    : 0;
+
+ pageContent.innerHTML = `
  <div class="card">
-  <h2>Student Feedback</h2>
-  ${rows.length?rows.map(f=>`
-   <div class="slot">
-    <b>${f.studentName}</b>
-    <p>Rating: ${f.rating}/5</p>
-    <p>${f.comment||"No comment"}</p>
-   </div>`).join(""):"<p class='muted'>No feedback received yet.</p>"}
- </div>`;
+
+   <h2>⭐ Student Feedback</h2>
+
+   <div class="feedback-card">
+      <h3>Overall Rating</h3>
+
+      <h1 style="color:#f5b301">
+        ${average.toFixed(1)} ★
+      </h1>
+
+      <p class="muted">
+        Based on ${rows.length} student feedback(s)
+      </p>
+   </div>
+
+   <h3>Feedback Records</h3>
+
+   ${rows.length ? rows.map(f => `
+     <div class="feedback-card">
+
+       <b>${f.studentName}</b>
+
+       <p style="color:#f5b301;font-size:23px">
+         ${"★".repeat(Number(f.rating))}
+         <span style="color:#cbd5e1">
+           ${"★".repeat(5-Number(f.rating))}
+         </span>
+       </p>
+
+       <p class="muted">
+         Rating: ${f.rating}/5
+       </p>
+
+       <p>${f.comment || "No comment provided."}</p>
+
+     </div>
+   `).join("") : `
+     <p class="muted">
+       No feedback received yet.
+     </p>
+   `}
+
+ </div>
+ `;
 }
 
 save();
